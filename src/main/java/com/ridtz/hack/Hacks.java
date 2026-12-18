@@ -1,18 +1,19 @@
 package com.ridtz.hack;
 
+import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.player.ClientInput;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
-import com.mojang.authlib.GameProfile;
-import net.minecraft.client.player.RemotePlayer;
-import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
+import java.util.UUID;
 
 public final class Hacks {
     private Hacks() {}
@@ -26,35 +27,57 @@ public final class Hacks {
             new AutoSprint()
     );
 
-    private static boolean lastOpenKey = false;
+    private static KeyMapping openKey;
 
     public static void init() {
+        makeKey();
+
         ClientTickEvents.START_CLIENT_TICK.register(c -> {
             for (Hack h : ALL) if (h.enabled) h.onStart();
         });
         ClientTickEvents.END_CLIENT_TICK.register(c -> {
             for (Hack h : ALL) if (h.enabled) h.onEnd();
 
-            // Right Shift abre el menu
-            boolean k = key(GLFW.GLFW_KEY_RIGHT_SHIFT);
-            if (k && !lastOpenKey && c.player != null && c.mouseHandler.isMouseGrabbed()) {
-                c.gui.setScreen(new ClickGui());
+            if (openKey != null) {
+                while (openKey.consumeClick()) {
+                    if (c.player != null && c.mouseHandler.isMouseGrabbed()) {
+                        c.gui.setScreen(new ClickGui());
+                    }
+                }
             }
-            lastOpenKey = k;
         });
     }
 
-    /** Lee el teclado directo de GLFW. */
-    public static boolean key(int code) {
-        long w = GLFW.glfwGetCurrentContext();
-        return w != 0 && GLFW.glfwGetKey(w, code) == GLFW.GLFW_PRESS;
+    /** Crea la tecla Right Shift (344) sin depender de la firma exacta del constructor. */
+    private static void makeKey() {
+        try {
+            for (var c : KeyMapping.class.getDeclaredConstructors()) {
+                Class<?>[] p = c.getParameterTypes();
+                c.setAccessible(true);
+                if (p.length == 3 && p[1] == int.class) {
+                    openKey = (KeyMapping) c.newInstance("key.ridtzhack.menu", 344, KeyMapping.Category.MISC);
+                    break;
+                }
+                if (p.length == 4 && p[1].isEnum() && p[2] == int.class) {
+                    Object type = null;
+                    for (Object e : p[1].getEnumConstants()) {
+                        if (((Enum<?>) e).name().equals("KEYSYM")) type = e;
+                    }
+                    openKey = (KeyMapping) c.newInstance("key.ridtzhack.menu", type, 344, KeyMapping.Category.MISC);
+                    break;
+                }
+            }
+        } catch (Throwable t) {
+            t.printStackTrace();
+        }
     }
 
     // ------------------------------------------------------------------
 
     static class Freecam extends Hack {
         Entity cam;
-        Object owner;
+        LocalPlayer owner;
+        ClientInput savedInput;
 
         Freecam() { super("Freecam", "Vuela la camara sin mover tu personaje"); }
 
@@ -68,13 +91,19 @@ public final class Hacks {
             cam.setYRot(mc.player.getYRot());
             cam.setXRot(mc.player.getXRot());
             cam.setOldPosAndRot();
+
+            // input vacio: tu personaje no se mueve mientras vuelas la camara
+            savedInput = mc.player.input;
+            mc.player.input = new ClientInput() {};
             mc.setCameraEntity(cam);
         }
 
         @Override public void onDisable() {
             if (mc.player != null) mc.setCameraEntity(mc.player);
+            if (owner != null && savedInput != null) owner.input = savedInput;
             cam = null;
             owner = null;
+            savedInput = null;
         }
 
         @Override public void onStart() {
@@ -84,42 +113,32 @@ public final class Hacks {
                 onDisable();
                 return;
             }
+            if (!mc.mouseHandler.isMouseGrabbed()) return;
 
-            if (mc.mouseHandler.isMouseGrabbed()) {
-                float yaw = mc.player.getYRot();
-                float pitch = mc.player.getXRot();
-                double yr = Math.toRadians(yaw), pr = Math.toRadians(pitch);
-                double fx = -Math.sin(yr) * Math.cos(pr);
-                double fy = -Math.sin(pr);
-                double fz = Math.cos(yr) * Math.cos(pr);
-                double rx = -Math.cos(yr), rz = -Math.sin(yr);
+            float yaw = mc.player.getYRot();
+            float pitch = mc.player.getXRot();
+            double yr = Math.toRadians(yaw), pr = Math.toRadians(pitch);
+            double fx = -Math.sin(yr) * Math.cos(pr);
+            double fy = -Math.sin(pr);
+            double fz = Math.cos(yr) * Math.cos(pr);
+            double rx = -Math.cos(yr), rz = -Math.sin(yr);
 
-                double mx = 0, my = 0, mz = 0;
-                if (key(GLFW.GLFW_KEY_W)) { mx += fx; my += fy; mz += fz; }
-                if (key(GLFW.GLFW_KEY_S)) { mx -= fx; my -= fy; mz -= fz; }
-                if (key(GLFW.GLFW_KEY_A)) { mx -= rx; mz -= rz; }
-                if (key(GLFW.GLFW_KEY_D)) { mx += rx; mz += rz; }
-                if (key(GLFW.GLFW_KEY_SPACE)) my += 1;
-                if (key(GLFW.GLFW_KEY_LEFT_SHIFT)) my -= 1;
+            double mx = 0, my = 0, mz = 0;
+            if (mc.options.keyUp.isDown()) { mx += fx; my += fy; mz += fz; }
+            if (mc.options.keyDown.isDown()) { mx -= fx; my -= fy; mz -= fz; }
+            if (mc.options.keyLeft.isDown()) { mx -= rx; mz -= rz; }
+            if (mc.options.keyRight.isDown()) { mx += rx; mz += rz; }
+            if (mc.options.keyJump.isDown()) my += 1;
+            if (mc.options.keyShift.isDown()) my -= 1;
 
-                double len = Math.sqrt(mx * mx + my * my + mz * mz);
-                double speed = key(GLFW.GLFW_KEY_LEFT_CONTROL) ? 1.6 : 0.8;
-                if (len > 0) { mx = mx / len * speed; my = my / len * speed; mz = mz / len * speed; }
+            double len = Math.sqrt(mx * mx + my * my + mz * mz);
+            double speed = mc.options.keySprint.isDown() ? 1.6 : 0.8;
+            if (len > 0) { mx = mx / len * speed; my = my / len * speed; mz = mz / len * speed; }
 
-                cam.setOldPosAndRot();
-                cam.setPos(cam.getX() + mx, cam.getY() + my, cam.getZ() + mz);
-                cam.setYRot(yaw);
-                cam.setXRot(pitch);
-            }
-
-            // Tu personaje se queda quieto
-            mc.options.keyUp.setDown(false);
-            mc.options.keyDown.setDown(false);
-            mc.options.keyLeft.setDown(false);
-            mc.options.keyRight.setDown(false);
-            mc.options.keyJump.setDown(false);
-            mc.options.keyShift.setDown(false);
-            mc.options.keySprint.setDown(false);
+            cam.setOldPosAndRot();
+            cam.setPos(cam.getX() + mx, cam.getY() + my, cam.getZ() + mz);
+            cam.setYRot(yaw);
+            cam.setXRot(pitch);
         }
     }
 
