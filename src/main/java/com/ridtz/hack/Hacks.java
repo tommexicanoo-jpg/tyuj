@@ -6,8 +6,9 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.client.player.RemotePlayer;
+import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
