@@ -3,6 +3,7 @@ package com.ridtz.hack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public class ClickGui extends Screen {
@@ -14,10 +15,30 @@ public class ClickGui extends Screen {
     private static final int ROW_HOVER = 0xFFFFC2DB;
     private static final int TEXT_DARK = 0xFF8A2A58;
 
-    private boolean wasDown = true;
+    private double mouseXPos = -1, mouseYPos = -1;
+    private boolean pendingClick = false;
+    private double clickX, clickY;
 
     public ClickGui() {
         super(Component.literal("RIDTZHACK"));
+    }
+
+    @Override
+    public void mouseMoved(double x, double y) {
+        mouseXPos = x;
+        mouseYPos = y;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0) {
+            clickX = event.x();
+            clickY = event.y();
+            mouseXPos = clickX;
+            mouseYPos = clickY;
+            pendingClick = true;
+        }
+        return true;
     }
 
     // Dos firmas para que funcione aunque Mojang cambie los parametros
@@ -40,15 +61,7 @@ public class ClickGui extends Screen {
 
     private void draw(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-
-              // mouse
-        var win = mc.getWindow();
-        double sc = (double) win.getGuiScaledWidth() / win.getScreenWidth();
-        int mx = (int) (mc.mouseHandler.xpos() * sc);
-        int my = (int) (mc.mouseHandler.ypos() * sc);
-        boolean down = mc.mouseHandler.isLeftPressed();
-        boolean click = down && !wasDown;
-        wasDown = down;
+        int mx = (int) mouseXPos, my = (int) mouseYPos;
 
         // fondo
         g.fill(0, 0, this.width, this.height, 0x66FF8FBF);
@@ -81,6 +94,10 @@ public class ClickGui extends Screen {
             boolean hov = mx >= rx1 && mx <= rx2 && my >= ry && my <= ry2;
             if (hov) hovered = h;
 
+            if (pendingClick && clickX >= rx1 && clickX <= rx2 && clickY >= ry && clickY <= ry2) {
+                h.toggle();
+            }
+
             int bg = h.enabled ? PINK_DARK : (hov ? ROW_HOVER : ROW_OFF);
             int fg = h.enabled ? 0xFFFFFFFF : TEXT_DARK;
             round(g, rx1, ry, rx2, ry2, bg);
@@ -92,17 +109,11 @@ public class ClickGui extends Screen {
             int kx = h.enabled ? tx + 15 : tx + 2;
             round(g, kx, ty + 2, kx + 9, ty + 10, h.enabled ? PINK_DARK : 0xFFFFFFFF);
         }
-
-        if (click && hovered != null) hovered.toggle();
+        pendingClick = false;
 
         // footer
         String foot = hovered != null ? hovered.desc : "Click para activar \u2665";
         center(g, mc, foot, mid, py + ph - 22, 0xFFB04C80, false);
         center(g, mc, "ESC para cerrar", mid, py + ph - 12, 0xFFE59ABB, false);
-    }
-
-    @Override
-    public void removed() {
-        wasDown = true;
     }
 }
