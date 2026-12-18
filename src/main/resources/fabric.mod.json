@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "ridtzhack",
+  "version": "${version}",
+  "name": "RIDTZHACK",
+  "description": "Cute pink utility client. Freecam, AirJump, NoFall and more.",
+  "authors": ["RIDTZ"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.ridtz.hack.RidtzHack"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": ">=26.4",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
