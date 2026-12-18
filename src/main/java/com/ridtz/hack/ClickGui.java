@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 public class ClickGui extends Screen {
     private static final int PINK_DARK = 0xFFFF5C9E;
@@ -42,14 +41,12 @@ public class ClickGui extends Screen {
     private void draw(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
 
-        // mouse
-        long w = GLFW.glfwGetCurrentContext();
-        double[] cx = new double[1], cy = new double[1];
-        GLFW.glfwGetCursorPos(w, cx, cy);
+              // mouse
         var win = mc.getWindow();
         double sc = (double) win.getGuiScaledWidth() / win.getScreenWidth();
-        int mx = (int) (cx[0] * sc), my = (int) (cy[0] * sc);
-        boolean down = GLFW.glfwGetMouseButton(w, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        int mx = (int) (mc.mouseHandler.xpos() * sc);
+        int my = (int) (mc.mouseHandler.ypos() * sc);
+        boolean down = mc.mouseHandler.isLeftPressed();
         boolean click = down && !wasDown;
         wasDown = down;
 
