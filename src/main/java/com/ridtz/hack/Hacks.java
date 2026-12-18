@@ -60,8 +60,7 @@ public final class Hacks {
 
         @Override public void onEnable() {
             if (mc.player == null || mc.level == null) { enabled = false; return; }
-            cam = EntityType.ARMOR_STAND.create(mc.level, EntitySpawnReason.LOAD);
-            if (cam == null) { enabled = false; return; }
+            cam = new RemotePlayer(mc.level, new GameProfile(UUID.randomUUID(), "RidtzCam"));
             owner = mc.player;
             cam.setNoGravity(true);
             Vec3 eye = mc.player.getEyePosition();
