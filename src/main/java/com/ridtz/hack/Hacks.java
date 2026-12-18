@@ -48,14 +48,24 @@ public final class Hacks {
         });
     }
 
-    /** Crea la tecla Right Shift (344) sin depender de la firma exacta del constructor. */
+        private static int rshiftCode() {
+        try {
+            return Class.forName("com.mojang.blaze3d.platform.InputConstants")
+                    .getField("KEY_RSHIFT").getInt(null);
+        } catch (Throwable t) {
+            return 344;
+        }
+    }
+
+    /** Crea la tecla Right Shift y la registra en Fabric. */
     private static void makeKey() {
+        int code = rshiftCode();
         try {
             for (var c : KeyMapping.class.getDeclaredConstructors()) {
                 Class<?>[] p = c.getParameterTypes();
                 c.setAccessible(true);
                 if (p.length == 3 && p[1] == int.class) {
-                    openKey = (KeyMapping) c.newInstance("key.ridtzhack.menu", 344, KeyMapping.Category.MISC);
+                    openKey = (KeyMapping) c.newInstance("key.ridtzhack.menu", code, KeyMapping.Category.MISC);
                     break;
                 }
                 if (p.length == 4 && p[1].isEnum() && p[2] == int.class) {
@@ -63,15 +73,47 @@ public final class Hacks {
                     for (Object e : p[1].getEnumConstants()) {
                         if (((Enum<?>) e).name().equals("KEYSYM")) type = e;
                     }
-                    openKey = (KeyMapping) c.newInstance("key.ridtzhack.menu", type, 344, KeyMapping.Category.MISC);
+                    openKey = (KeyMapping) c.newInstance("key.ridtzhack.menu", type, code, KeyMapping.Category.MISC);
                     break;
                 }
             }
         } catch (Throwable t) {
             t.printStackTrace();
         }
-    }
 
+        if (openKey == null) return;
+
+        String[] helpers = {
+                "net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper",
+                "net.fabricmc.fabric.api.client.keybinding.v1.KeyMappingHelper",
+                "net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper"
+        };
+        for (String name : helpers) {
+            try {
+                Class<?> h = Class.forName(name);
+                for (var m : h.getMethods()) {
+                    if (!m.getName().startsWith("register")) continue;
+                    if (m.getParameterCount() == 1) {
+                        m.invoke(null, openKey);
+                        return;
+                    }
+                    if (m.getParameterCount() == 2) {
+                        Class<?> ctx = m.getParameterTypes()[1];
+                        Object value = null;
+                        for (String f : new String[]{"IN_GAME", "ALL"}) {
+                            try { value = ctx.getField(f).get(null); break; } catch (Throwable ignored) {}
+                        }
+                        if (value != null) {
+                            m.invoke(null, openKey, value);
+                            return;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        System.err.println("[RIDTZHACK] No pude registrar la tecla en Fabric");
+    }
     // ------------------------------------------------------------------
 
     static class Freecam extends Hack {
