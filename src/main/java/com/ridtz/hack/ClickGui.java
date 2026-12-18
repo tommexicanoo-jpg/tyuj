@@ -16,8 +16,7 @@ public class ClickGui extends Screen {
     private static final int TEXT_DARK = 0xFF8A2A58;
 
     private double mouseXPos = -1, mouseYPos = -1;
-    private boolean pendingClick = false;
-    private double clickX, clickY;
+    private Hack hoveredHack;
 
     public ClickGui() {
         super(Component.literal("RIDTZHACK"));
@@ -31,13 +30,7 @@ public class ClickGui extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
-            clickX = event.x();
-            clickY = event.y();
-            mouseXPos = clickX;
-            mouseYPos = clickY;
-            pendingClick = true;
-        }
+        if (hoveredHack != null) hoveredHack.toggle();
         return true;
     }
 
@@ -94,10 +87,6 @@ public class ClickGui extends Screen {
             boolean hov = mx >= rx1 && mx <= rx2 && my >= ry && my <= ry2;
             if (hov) hovered = h;
 
-            if (pendingClick && clickX >= rx1 && clickX <= rx2 && clickY >= ry && clickY <= ry2) {
-                h.toggle();
-            }
-
             int bg = h.enabled ? PINK_DARK : (hov ? ROW_HOVER : ROW_OFF);
             int fg = h.enabled ? 0xFFFFFFFF : TEXT_DARK;
             round(g, rx1, ry, rx2, ry2, bg);
@@ -109,7 +98,7 @@ public class ClickGui extends Screen {
             int kx = h.enabled ? tx + 15 : tx + 2;
             round(g, kx, ty + 2, kx + 9, ty + 10, h.enabled ? PINK_DARK : 0xFFFFFFFF);
         }
-        pendingClick = false;
+        hoveredHack = hovered;
 
         // footer
         String foot = hovered != null ? hovered.desc : "Click para activar \u2665";
